@@ -41,7 +41,7 @@ public static class VersionChecker
 
     public static bool IsLocalBuild =>
         Multiplayer.modContentPack.ModMetaData.Source == ContentSource.ModsFolder &&
-        MpVersion.GitHash?.EndsWith("dirty") == true;
+        !IsContinuousRelease;
 
     private static async Task<Release?> GetLatestContinuousRelease()
     {
