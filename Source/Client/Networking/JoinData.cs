@@ -247,7 +247,8 @@ namespace Multiplayer.Client
                 {
                     var modConfig = mod.config.Value;
                     remoteInfo.remoteModConfigs.Add(
-                        new ModConfig(modInfo.packageId, modConfig.fileName, modConfig.contents));
+                        new ModConfig(modInfo.packageId, modConfig.fileName,
+                            SyncConfigs.NormalizeConfigText(modConfig.contents)));
                 }
             }
 

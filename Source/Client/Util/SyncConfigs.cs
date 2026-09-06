@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using Multiplayer.Client.Patches;
 using Verse;
@@ -105,7 +106,7 @@ public static class SyncConfigs
         {
             try
             {
-                return new ModConfig(id, file, Contents: File.ReadAllText(path));
+                return new ModConfig(id, file, Contents: NormalizeConfigText(File.ReadAllText(path)));
             }
             catch (Exception e)
             {
@@ -114,6 +115,11 @@ public static class SyncConfigs
             }
         }
     }
+
+    private static readonly Regex NewLinePattern = new(@"\r\n?|\n", RegexOptions.Compiled);
+
+    public static string NormalizeConfigText(string text) =>
+        text == null ? null : NewLinePattern.Replace(text.TrimStart('\uFEFF'), "\n");
 
     public static string GetConfigPath(string modId, string handleName) =>
         Path.Combine(TempConfigsPath, GenText.SanitizeFilename($"Mod_{modId}_{handleName}.xml"));
