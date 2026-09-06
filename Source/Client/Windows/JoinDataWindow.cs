@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Text;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
 using RimWorld;
@@ -77,6 +78,73 @@ namespace Multiplayer.Client
             RefreshConfigNodes();
 
             Log.Message($"Multiplayer: Mod mismatch window open ({DiffString()})");
+            LogMismatchDetails();
+        }
+
+        private void LogMismatchDetails()
+        {
+            var sb = new StringBuilder();
+
+            if (modListDiff != ModListDiff.None)
+            {
+                sb.AppendLine($"Multiplayer: mod list diff ({modListDiff}):");
+
+                var localIds = JoinData.activeModsSnapshot.Select(m => m.PackageIdNonUnique).ToList();
+                var remoteIds = remote.RemoteModIds.ToList();
+
+                foreach (var id in remoteIds.Except(localIds))
+                    sb.AppendLine($"  only on host: {id}");
+                foreach (var id in localIds.Except(remoteIds))
+                    sb.AppendLine($"  only local: {id}");
+
+                foreach (var m in remote.remoteMods)
+                {
+                    var local = JoinData.activeModsSnapshot
+                        .FirstOrDefault(l => l.PackageIdNonUnique == m.packageId);
+                    if (local != null && local.Source != m.source)
+                        sb.AppendLine($"  different source: {m.packageId} host={m.source} local={local.Source}");
+                }
+
+                if (modListDiff == ModListDiff.WrongOrder)
+                    for (var i = 0; i < Math.Min(localIds.Count, remoteIds.Count); i++)
+                        if (localIds[i] != remoteIds[i])
+                        {
+                            sb.AppendLine($"  first order difference at index {i}: host={remoteIds[i]} local={localIds[i]}");
+                            break;
+                        }
+            }
+
+            AppendNodeStatuses(sb, "mod file diff", filesRoot);
+            AppendNodeStatuses(sb, "mod config diff", configsRoot);
+
+            if (sb.Length > 0)
+                Log.Message(sb.ToString().TrimEnd());
+        }
+
+        private static void AppendNodeStatuses(StringBuilder sb, string header, Node root)
+        {
+            var lines = new List<string>();
+            Walk(root, "");
+
+            if (lines.Count == 0) return;
+
+            sb.AppendLine($"Multiplayer: {header} ({lines.Count} entries):");
+            foreach (var l in lines)
+                sb.AppendLine($"  {l}");
+
+            void Walk(Node node, string prefix)
+            {
+                foreach (var child in node.children)
+                {
+                    var label = child.id ?? child.name;
+                    var path = prefix.NullOrEmpty() ? label : $"{prefix}/{label}";
+
+                    if (child.status != NodeStatus.None)
+                        lines.Add($"{child.status}: {path}");
+
+                    Walk(child, path);
+                }
+            }
         }
 
         private void CheckModLists()
