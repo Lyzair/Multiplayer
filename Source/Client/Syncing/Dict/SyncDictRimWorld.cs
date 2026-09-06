@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
@@ -32,6 +32,9 @@ namespace Multiplayer.Client
                     var defTypeIndex = Array.IndexOf(DefSerialization.DefTypes, def.GetType());
                     if (defTypeIndex == -1)
                         throw new SerializationException($"Unknown def type {def.GetType()}");
+
+                    if (def.shortHash == 0)
+                        throw new SerializationException($"Def {def.GetType()} {def.defName} has no short hash, it was injected into the database without InjectedDefHasher.GiveShortHashToDef");
 
                     data.WriteUShort((ushort)defTypeIndex);
                     data.WriteUShort(def.shortHash);
