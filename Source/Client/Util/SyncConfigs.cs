@@ -56,7 +56,12 @@ public static class SyncConfigs
         "telefonmast.graphicssettings",
         "derekbickley.ltocolonygroupsfinal",
         "dra.multiplayercustomtickrates", // syncs its own settings
-        "merthsoft.designatorshapes" // settings for UI and stuff meaningless for MP
+        "merthsoft.designatorshapes", // settings for UI and stuff meaningless for MP
+        "ilyvion.loadingprogress", // stores measured load times, rewritten on every single startup
+        "mlie.usethisinstead", // stores a hash of the last scanned Workshop state
+        "m00nl1ght.mappreview", // stores the preview window position
+        "sugarcube.walkaroundpark", // stores which in-game news entry the player has seen
+        "eeg.architecture" // stores whether a one-time notice was dismissed
         //"zetrith.prepatcher",
     ];
 
