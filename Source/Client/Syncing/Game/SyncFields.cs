@@ -573,7 +573,7 @@ namespace Multiplayer.Client
 
         [MpPostfix(typeof(Dialog_AutoSlaughter), MethodType.Constructor, [typeof(Map)])]
         static void DialogAutoSlaughterUpdateUiBuffers(Map map) =>
-            map.autoSlaughterManager.configs.ForEach(UpdateAutoSlaughterUiBuffer);
+            map?.autoSlaughterManager?.configs?.ForEach(UpdateAutoSlaughterUiBuffer);
 
         private static void UpdateAutoSlaughterUiBuffer(AutoSlaughterConfig config)
         {
