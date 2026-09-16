@@ -151,7 +151,7 @@ namespace Multiplayer.Client
                 }
 
             foreach (FactionWorldData data in worldComp.factionData.Values)
-                data.ReassignIds();
+                data.ReassignIds(worldComp);
 
             foreach (Map map in Find.Maps)
             {

@@ -241,7 +241,7 @@ public static class FactionCreator
 
         var newWorldFactionData = FactionWorldData.New(faction.loadID);
         Multiplayer.WorldComp.factionData[faction.loadID] = newWorldFactionData;
-        newWorldFactionData.ReassignIds();
+        newWorldFactionData.ReassignIds(Multiplayer.WorldComp);
 
         // Add new faction to all maps (the new map is handled by map generation code)
         foreach (Map map in Find.Maps)

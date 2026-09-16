@@ -48,16 +48,16 @@ public class FactionWorldData : IExposable
         }
     }
 
-    public void ReassignIds()
+    public void ReassignIds(MultiplayerWorldComp worldComp)
     {
         foreach (DrugPolicy p in drugPolicyDatabase.policies)
-            p.id = Find.UniqueIDsManager.GetNextThingID();
+            p.id = worldComp.GetNextPolicyId();
 
         foreach (ApparelPolicy o in outfitDatabase.outfits)
-            o.id = Find.UniqueIDsManager.GetNextThingID();
+            o.id = worldComp.GetNextPolicyId();
 
         foreach (FoodPolicy o in foodRestrictionDatabase.foodRestrictions)
-            o.id = Find.UniqueIDsManager.GetNextThingID();
+            o.id = worldComp.GetNextPolicyId();
     }
 
     public static FactionWorldData New(int factionId)

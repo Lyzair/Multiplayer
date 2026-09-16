@@ -22,6 +22,8 @@ public class MultiplayerWorldComp : IHasSessionData
 
     public Faction spectatorFaction;
 
+    public int nextPolicyId = 1;
+
     private int currentFactionId;
 
     public MultiplayerWorldComp(World world)
@@ -55,7 +57,7 @@ public class MultiplayerWorldComp : IHasSessionData
                 spectatorFaction = HostUtil.AddNewFaction("Spectator", FactionDefOf.PlayerColony);
 
                 factionData[spectatorFaction.loadID] = FactionWorldData.New(spectatorFaction.loadID);
-                factionData[spectatorFaction.loadID].ReassignIds();
+                factionData[spectatorFaction.loadID].ReassignIds(this);
 
                 foreach (var map in Find.Maps)
                     MapSetup.InitNewFactionData(map, spectatorFaction);
@@ -92,9 +94,15 @@ public class MultiplayerWorldComp : IHasSessionData
         }
     }
 
+    public int GetNextPolicyId()
+    {
+        return nextPolicyId++;
+    }
+
     private void ExposeFactionData()
     {
         Scribe_References.Look(ref spectatorFaction, "spectatorFaction");
+        Scribe_Values.Look(ref nextPolicyId, "nextPolicyId", 1);
 
         if (Scribe.mode == LoadSaveMode.Saving)
         {

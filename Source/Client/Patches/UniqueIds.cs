@@ -49,7 +49,7 @@ namespace Multiplayer.Client.Patches
         static void Postfix(ApparelPolicy __result)
         {
             if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
-                __result.id = Find.UniqueIDsManager.GetNextThingID();
+                __result.id = Multiplayer.WorldComp.GetNextPolicyId();
         }
     }
 
@@ -59,7 +59,7 @@ namespace Multiplayer.Client.Patches
         static void Postfix(DrugPolicy __result)
         {
             if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
-                __result.id = Find.UniqueIDsManager.GetNextThingID();
+                __result.id = Multiplayer.WorldComp.GetNextPolicyId();
         }
     }
 
@@ -69,7 +69,7 @@ namespace Multiplayer.Client.Patches
         static void Postfix(FoodPolicy __result)
         {
             if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
-                __result.id = Find.UniqueIDsManager.GetNextThingID();
+                __result.id = Multiplayer.WorldComp.GetNextPolicyId();
         }
     }
 
