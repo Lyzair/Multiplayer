@@ -48,6 +48,7 @@ public record struct SyncOpinion : IPacketBufferable
     public List<uint> worldRandomStates;
     public List<MapRandomState> mapRandomStates;
     public List<int> traceHashes;
+    public List<int> uniqueIdCounters;
     public bool simulating;
     public RoundModeEnum roundMode;
 
@@ -61,6 +62,7 @@ public record struct SyncOpinion : IPacketBufferable
         // Max 2M trace hashes. For some big saves, the trace hashes can reach ~600k entries, so this includes
         // some leeway.
         buf.Bind(ref traceHashes, BinderOf.Int(), maxLength: 1<<21);
+        buf.Bind(ref uniqueIdCounters, BinderOf.Int(), maxLength: 1<<21);
 
         buf.Bind(ref simulating);
         buf.BindEnum(ref roundMode);

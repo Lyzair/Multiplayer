@@ -138,6 +138,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
             tickingWorld = false;
 
             Multiplayer.game.sync.TryAddWorldRandomState(randState);
+            Multiplayer.game.sync.TryAddUniqueIdCounter(Find.UniqueIDsManager.nextThingID);
         }
     }
 

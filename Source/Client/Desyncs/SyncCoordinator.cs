@@ -178,6 +178,16 @@ namespace Multiplayer.Client
         }
 
         /// <summary>
+        /// Adds the current nextThingID to the uniqueIdCounters list
+        /// </summary>
+        /// <param name="value">The counter value to add</param>
+        public void TryAddUniqueIdCounter(int value)
+        {
+            if (!ShouldCollect) return;
+            OpinionInBuilding.uniqueIdCounters.Add(value);
+        }
+
+        /// <summary>
         /// Adds a random state to the list of the map random state handler for the map with the given id
         /// </summary>
         /// <param name="map">The map id to add the state to</param>

@@ -27,6 +27,7 @@ namespace Multiplayer.Client
         // help with debugging in case something goes wrong.
         public List<StackTraceLogItem> desyncStackTraces = new();
         public List<int> desyncStackTraceHashes = new();
+        public List<int> uniqueIdCounters = new();
         public bool simulating;
         public RoundModeEnum roundMode;
 
@@ -53,8 +54,23 @@ namespace Multiplayer.Client
             if (!commandRandomStates.SequenceEqual(other.commandRandomStates))
                 return "Random state from commands doesn't match";
 
+            var idMismatch = FirstUniqueIdMismatch(other);
+            if (idMismatch != null)
+                return idMismatch;
+
             if (!simulating && !other.simulating && desyncStackTraceHashes.Any() && other.desyncStackTraceHashes.Any() && !desyncStackTraceHashes.SequenceEqual(other.desyncStackTraceHashes))
                 return "Trace hashes don't match";
+
+            return null;
+        }
+
+        private string FirstUniqueIdMismatch(ClientSyncOpinion other)
+        {
+            int shared = Math.Min(uniqueIdCounters.Count, other.uniqueIdCounters.Count);
+
+            for (int i = 0; i < shared; i++)
+                if (uniqueIdCounters[i] != other.uniqueIdCounters[i])
+                    return $"nextThingID doesn't match at tick {startTick + i}: {uniqueIdCounters[i]} != {other.uniqueIdCounters[i]}";
 
             return null;
         }
@@ -83,6 +99,7 @@ namespace Multiplayer.Client
             }
 
             writer.WritePrefixedInts(desyncStackTraceHashes);
+            writer.WritePrefixedInts(uniqueIdCounters);
             writer.WriteBool(simulating);
             writer.WriteShort((short)roundMode);
 
@@ -96,6 +113,7 @@ namespace Multiplayer.Client
             mapStates = sync.mapRandomStates.Select(state => new MapRandomStateData(state.mapId)
                 { randomStates = state.randomStates }).ToList(),
             desyncStackTraceHashes = sync.traceHashes,
+            uniqueIdCounters = sync.uniqueIdCounters ?? new List<int>(),
             simulating = sync.simulating,
             roundMode = sync.roundMode
         };
@@ -108,6 +126,7 @@ namespace Multiplayer.Client
             mapRandomStates = mapStates.Select(state => new MapRandomState
                 { mapId = state.mapId, randomStates = state.randomStates }).ToList(),
             traceHashes = desyncStackTraceHashes,
+            uniqueIdCounters = uniqueIdCounters,
             simulating = simulating,
             roundMode = roundMode
         };
@@ -129,6 +148,7 @@ namespace Multiplayer.Client
             }
 
             var traceHashes = new List<int>(data.ReadPrefixedInts());
+            var idCounters = new List<int>(data.ReadPrefixedInts());
             var simulating = data.ReadBool();
             var roundMode = data.ReadShort();
 
@@ -138,6 +158,7 @@ namespace Multiplayer.Client
                 worldRandomStates = world,
                 mapStates = maps,
                 desyncStackTraceHashes = traceHashes,
+                uniqueIdCounters = idCounters,
                 simulating = simulating,
                 roundMode = (RoundModeEnum)roundMode
             };
