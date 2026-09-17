@@ -750,5 +750,21 @@ namespace Multiplayer.Client.Patches
             Multiplayer.Client != null ? length : UnityData.GetIdealBatchCount(length);
     }
 
+    [HarmonyPatch(typeof(Pawn_CallTracker), nameof(Pawn_CallTracker.CallTrackerTickInterval))]
+    static class CallTrackerTickIntervalRandPatch
+    {
+        static void Prefix(ref bool __state)
+        {
+            __state = Multiplayer.Client != null;
+            if (__state)
+                Rand.PushState();
+        }
+
+        static void Postfix(bool __state)
+        {
+            if (__state)
+                Rand.PopState();
+        }
+    }
 
 }

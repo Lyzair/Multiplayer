@@ -252,6 +252,8 @@ namespace Multiplayer.Client
 
                 tickable.TimeToTickThrough -= timePerTick;
 
+                int randStateDepth = Rand.stateStack.Count;
+
                 try
                 {
                     tickable.Tick();
@@ -259,6 +261,19 @@ namespace Multiplayer.Client
                 catch (Exception e)
                 {
                     Log.Error($"Exception during ticking {tickable}: {e}");
+                }
+
+                if (Rand.stateStack.Count != randStateDepth)
+                {
+                    Log.Error(
+                        $"Multiplayer: the random state stack was left at depth {Rand.stateStack.Count} after ticking " +
+                        $"{tickable}, having entered at {randStateDepth}. Something pushed a Rand state and did not pop it, " +
+                        "usually a patch whose prefix pushes and whose postfix is skipped because the method it wraps threw. " +
+                        "Every random number this client draws until the stack is unwound is discarded when it is, so this " +
+                        "client's random stream is now out of step with the others and a desync is expected. Unwinding it here.");
+
+                    while (Rand.stateStack.Count > randStateDepth)
+                        Rand.PopState();
                 }
             }
         }
