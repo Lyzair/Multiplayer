@@ -18,6 +18,13 @@ namespace Multiplayer.Client.Desyncs
         public static long maxTraceDepth;
         public static int randCalls;
 
+        // Every Rand call this side drew while sitting inside a pushed Rand state, and therefore
+        // did not record a trace for. A patch whose prefix pushes and whose postfix is skipped by
+        // an exception leaves the stack unbalanced, and from then on this side records fewer traces
+        // than the others - which reads in a desync report as the other side doing extra work.
+        // Reported in desync_info so that reading is a number rather than an inference.
+        public static int tracesSkippedInsidePushedRandState;
+
         static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.PropertyGetter(typeof(Rand), nameof(Rand.Value));
@@ -54,7 +61,11 @@ namespace Multiplayer.Client.Desyncs
 
             if (!Multiplayer.game.gameComp.logDesyncTraces) return false;
 
-            if (Rand.stateStack.Count > 1) return false;
+            if (Rand.stateStack.Count > 1)
+            {
+                tracesSkippedInsidePushedRandState++;
+                return false;
+            }
             if (Multiplayer.IsReplay) return false;
 
             if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return false;
