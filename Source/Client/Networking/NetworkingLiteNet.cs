@@ -27,13 +27,17 @@ namespace Multiplayer.Client.Networking
 
         public static ClientLiteNetConnection Connect(string address, int port, string username)
         {
+            const int reconnectDelayMs = 300;
+            var timeoutMs = Multiplayer.settings.connectionTimeoutSeconds * 1000;
             var netClient = new NetManager(new NetListener(username))
             {
                 EnableStatistics = true,
                 IPv6Enabled = MpUtil.SupportsIPv6(),
-                ReconnectDelay = 300,
-                MaxConnectAttempts = 8,
-                DisconnectTimeout = Multiplayer.settings.connectionTimeoutSeconds * 1000
+                ReconnectDelay = reconnectDelayMs,
+                // Keep retrying the connect for as long as an established connection may stay silent;
+                // a host busy with the world upload under memory pressure answers late
+                MaxConnectAttempts = Math.Max(8, timeoutMs / reconnectDelayMs),
+                DisconnectTimeout = timeoutMs
             };
             netClient.Start();
             var peer = netClient.Connect(address, port, "");
