@@ -31,6 +31,7 @@ namespace Multiplayer.Client
         public Rect chatRect;
         public Vector2 resolutionForChat;
         public bool showMainMenuAnim = true;
+        public int connectionTimeoutSeconds = 30;
         public DesyncTracingMode desyncTracingMode = DesyncTracingMode.Fast;
         public bool transparentPlayerCursors = true;
         public List<ColorRGBClient> playerColors = new(DefaultPlayerColors);
@@ -77,6 +78,7 @@ namespace Multiplayer.Client
             Scribe_Custom.LookRect(ref chatRect, "chatRect");
             Scribe_Values.Look(ref resolutionForChat, "resolutionForChat");
             Scribe_Values.Look(ref showMainMenuAnim, "showMainMenuAnim", true);
+            Scribe_Values.Look(ref connectionTimeoutSeconds, "connectionTimeoutSeconds", 30);
             Scribe_Values.Look(ref appendNameToAutosave, "appendNameToAutosave");
             Scribe_Values.Look(ref transparentPlayerCursors, "transparentPlayerCursors", true);
             Scribe_Values.Look(ref hideOtherPlayersInColonistBar, "hideOtherPlayersInColonistBar");

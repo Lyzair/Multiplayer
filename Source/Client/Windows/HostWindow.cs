@@ -528,6 +528,7 @@ namespace Multiplayer.Client
                 return null;
             }
 
+            LiteNetManager.DisconnectTimeoutMs = Multiplayer.settings.connectionTimeoutSeconds * 1000;
             if (LiteNetManager.Create(server, endpoints, out var liteNet)) return liteNet;
 
             foreach (var (endpoint, man) in liteNet.netManagers)

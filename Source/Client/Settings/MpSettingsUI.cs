@@ -12,6 +12,7 @@ namespace Multiplayer.Client;
 public static class MpSettingsUI
 {
     private static string slotsBuffer;
+    private static string connectionTimeoutBuffer;
     private static string desyncRadiusBuffer;
     private static string jittedMethodsBuffer;
 
@@ -63,6 +64,8 @@ public static class MpSettingsUI
         DoUsernameField(settings, listing);
         listing.TextFieldNumericLabeled("MpAutosaveSlots".Translate() + ":  ", ref settings.autosaveSlots, ref slotsBuffer, 1f,
             99f);
+        listing.TextFieldNumericLabeled("MpConnectionTimeout".Translate() + ":  ", ref settings.connectionTimeoutSeconds,
+            ref connectionTimeoutBuffer, 5f, 600f);
 
         listing.CheckboxLabeled("MpShowPlayerCursors".Translate(), ref settings.showCursors);
         DoHideOtherPlayersInColonistBarField(settings, listing);

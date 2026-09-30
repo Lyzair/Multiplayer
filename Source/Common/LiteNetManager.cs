@@ -10,6 +10,9 @@ namespace Multiplayer.Common
     {
         public List<(LiteNetEndpoint endpoint, NetManager manager)> netManagers;
 
+        // LiteNetLib's own default; the client overrides it from its settings before hosting
+        public static int DisconnectTimeoutMs = 5000;
+
         private LiteNetManager(List<(LiteNetEndpoint endpoint, NetManager manager)> netManagers) =>
             this.netManagers = netManagers;
 
@@ -47,7 +50,8 @@ namespace Multiplayer.Common
                 return new NetManager(new MpServerNetListener(server, false))
                 {
                     EnableStatistics = true,
-                    IPv6Enabled = ipv6
+                    IPv6Enabled = ipv6,
+                    DisconnectTimeout = DisconnectTimeoutMs
                 };
             }
         }
