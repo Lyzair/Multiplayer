@@ -34,9 +34,9 @@ namespace Multiplayer.Client.Networking
                 EnableStatistics = true,
                 IPv6Enabled = MpUtil.SupportsIPv6(),
                 ReconnectDelay = reconnectDelayMs,
-                // Keep retrying the connect for as long as an established connection may stay silent;
-                // a host busy with the world upload under memory pressure answers late
-                MaxConnectAttempts = Math.Max(8, timeoutMs / reconnectDelayMs),
+                // With a raised timeout, keep retrying the connect for as long as an established connection
+                // may stay silent; a host busy with the world upload under memory pressure answers late
+                MaxConnectAttempts = timeoutMs > 5000 ? timeoutMs / reconnectDelayMs : 8,
                 DisconnectTimeout = timeoutMs
             };
             netClient.Start();
