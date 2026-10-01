@@ -111,6 +111,9 @@ static class WorldPawnsAddPawn_FixTimestamp
     static void Prefix(Pawn p)
     {
         if (Multiplayer.Client == null) return;
+        // Pawn.Destroy passes the pawn to the world after it is destroyed. It can never spawn
+        // again, and the auxiliary save would log "Deep-saving destroyed thing".
+        if (p.Destroyed) return;
 
         var lastMap = p.GetComp<MultiplayerPawnComp>().lastMap;
         if (lastMap != -1)
