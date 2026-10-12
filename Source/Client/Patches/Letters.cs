@@ -14,7 +14,11 @@ namespace Multiplayer.Client.Patches
     [HarmonyPatch(typeof(LetterStack), nameof(LetterStack.LetterStackUpdate))]
     static class CloseLettersDuringSimulating
     {
-        // Close info letters during simulation and for the arbiter instance
+        // Close info letters during simulation and for the arbiter instance.
+        // Letter.arrivalTime is not saved, so every letter loaded with the game reads 0 and would
+        // count as received long ago: a joining client simulating up to the host then dropped the
+        // whole loaded letter stack, not just the letters that arrived while it caught up. Only a
+        // letter received in this session (arrivalTime set by ReceiveLetter) is closed here.
         static void Postfix(LetterStack __instance)
         {
             if (Multiplayer.Client == null) return;
@@ -23,6 +27,7 @@ namespace Multiplayer.Client.Patches
             for (int i = __instance.letters.Count - 1; i >= 0; i--)
             {
                 var letter = __instance.letters[i];
+                if (!Multiplayer.arbiterInstance && letter.arrivalTime <= 0f) continue;
                 if (letter is ChoiceLetter choice && choice.Choices.Any(c => c.action?.Method == choice.Option_Close.action.Method) && Time.time - letter.arrivalTime > 4)
                     __instance.RemoveLetter(letter);
             }
