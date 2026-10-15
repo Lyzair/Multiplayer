@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Xml;
 using HarmonyLib;
+using Ionic.Zlib;
 using Multiplayer.API;
 using Multiplayer.Common;
 using RimWorld.Planet;
@@ -14,6 +15,8 @@ namespace Multiplayer.Client;
 
 public static class RwSerialization
 {
+    private const int ExposeCompressThreshold = 1024;
+
     public static void Init()
     {
         Multiplayer.serialization = new Common.SyncSerialization(new RwSyncTypeHelper());
@@ -75,7 +78,10 @@ public static class RwSerialization
                 if (!typeof(IExposable).IsAssignableFrom(syncType.type))
                     throw new SerializationException($"Type {syncType.type} can't be exposed because it isn't IExposable");
 
+                bool compressed = data.ReadBool();
                 byte[] exposableData = data.ReadPrefixedBytes();
+                if (compressed)
+                    exposableData = GZipStream.UncompressBuffer(exposableData);
                 return ExposableSerialization.ReadExposable(syncType.type, exposableData);
             },
             (data, obj, syncType) =>
@@ -87,7 +93,12 @@ public static class RwSerialization
                 IExposable exposable = obj as IExposable;
                 byte[] xmlData = ScribeUtil.WriteExposable(exposable);
                 LogXML(log, xmlData);
-                data.WritePrefixedBytes(xmlData);
+
+                // Exposed XML is verbose (a full StorageSettings filter lists every allowed def by name and runs
+                // past the 65,535-byte command packet limit with large mod lists), so compress the bigger ones.
+                bool compress = xmlData.Length > ExposeCompressThreshold;
+                data.WriteBool(compress);
+                data.WritePrefixedBytes(compress ? GZipStream.CompressBuffer(xmlData) : xmlData);
             }
         );
 
