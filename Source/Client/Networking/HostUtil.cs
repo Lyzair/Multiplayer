@@ -124,6 +124,8 @@ namespace Multiplayer.Client
 
             Faction.OfPlayer.Name = $"{Multiplayer.username}'s faction";
 
+            RemoveLeftoverSpectatorFactions();
+
             var spectator = AddNewFaction("Spectator", FactionDefOf.PlayerColony);
             spectator.hidden = true;
             spectator.SetRelation(new FactionRelation(Faction.OfPlayer, FactionRelationKind.Neutral));
@@ -157,6 +159,30 @@ namespace Multiplayer.Client
             {
                 MapSetup.SetupMap(map, true);
             }
+        }
+
+        // A singleplayer save written during an MP session (anything but ConvertToSp, which removes it) still holds
+        // that session's spectator faction. Hosting it adds a new spectator and registers the old one as a player
+        // faction, so every re-host from such a save adds another ghost player faction. Each ghost gets its own
+        // storyteller, ticked by FactionRepeater with Faction.OfPlayer set to a faction that has no home map:
+        // duplicate incidents, and quests generated there throw (QuestGen_Get.GetMap() returns null).
+        private static void RemoveLeftoverSpectatorFactions()
+        {
+            var leftovers = Find.FactionManager.AllFactions
+                .Where(f => f.IsPlayer && f != Faction.OfPlayer && f.def == FactionDefOf.PlayerColony && f.Name == "Spectator")
+                .Where(f => !Find.WorldObjects.AllWorldObjects.Any(o => o.Faction == f))
+                .Where(f => !PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead.Any(p => p.Faction == f))
+                .ToList();
+
+            foreach (var faction in leftovers)
+            {
+                faction.RemoveAllRelations();
+                Find.FactionManager.allFactions.Remove(faction);
+            }
+
+            if (leftovers.Count > 0)
+                Log.Message($"Multiplayer removed {leftovers.Count} leftover spectator faction(s) from a previous session: " +
+                            string.Join(", ", leftovers.Select(f => f.GetUniqueLoadID())));
         }
 
         public static Faction AddNewFaction(string name, FactionDef def)
