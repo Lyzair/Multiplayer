@@ -22,8 +22,8 @@ public static class TimeControlPatch
     private static bool ShouldReset => Event.current.shift && Multiplayer.GameComp.IsLowestWins;
 
     private static ITickable Tickable =>
-        !WorldRendererUtility.WorldSelected && Multiplayer.GameComp.asyncTime
-            ? Find.CurrentMap.AsyncTime()
+        !WorldRendererUtility.WorldSelected && Multiplayer.GameComp.asyncTime && Find.CurrentMap?.AsyncTime() is { } mapTime
+            ? mapTime
             : Multiplayer.AsyncWorldTime;
 
     private static TimeVote CurTimeSpeedGame =>

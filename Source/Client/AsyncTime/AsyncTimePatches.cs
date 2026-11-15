@@ -134,7 +134,8 @@ namespace Multiplayer.Client.AsyncTime
             if (WorldRendererUtility.WorldSelected) return;
 
             var map = PreDrawCalcMarker.calculating.Map ?? Find.CurrentMap;
-            var asyncTime = map.AsyncTime();
+            var asyncTime = map?.AsyncTime();
+            if (asyncTime == null) return;
             var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : asyncTime.DesiredTimeSpeed;
 
             __result = TickPatch.Simulating ? 6 : asyncTime.ActualRateMultiplier(timeSpeed);
@@ -150,10 +151,15 @@ namespace Multiplayer.Client.AsyncTime
             if (WorldRendererUtility.WorldSelected) return;
             if (FactionCreator.generatingMap) return;
 
-            var asyncTime = Find.CurrentMap.AsyncTime();
-            var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : asyncTime.DesiredTimeSpeed;
+            // No current map: a spectator in multifaction (e.g. configuring a new faction's starting pawns, where
+            // pawn generation reads TickManager.Paused) has no map of its own yet. Use the world's time then.
+            ITickable tickable = Find.CurrentMap?.AsyncTime();
+            tickable ??= Multiplayer.AsyncWorldTime;
+            if (tickable == null) return;
 
-            __result = asyncTime.ActualRateMultiplier(timeSpeed) == 0;
+            var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : tickable.DesiredTimeSpeed;
+
+            __result = tickable.ActualRateMultiplier(timeSpeed) == 0;
         }
     }
 
