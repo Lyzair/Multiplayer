@@ -2,6 +2,7 @@ using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
+using Verse.AI.Group;
 
 namespace Multiplayer.Client
 {
@@ -332,6 +333,42 @@ namespace Multiplayer.Client
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 foreach (var ship in __instance.ships)
                     ScribeUtil.sharedCrossRefs.RegisterLoaded(ship);
+        }
+    }
+
+    // Lords are referenced from synced data, most notably Job.lord in jobs exposed through
+    // Pawn_JobTracker.TryTakeOrderedJob (e.g. the GiveToPawn job a beggar quest hands out).
+    // Without a registration the reference resolves to null on every peer and the job loses its lord.
+    [HarmonyPatch(typeof(LordManager), nameof(LordManager.AddLord))]
+    public static class LordManagerAddPatch
+    {
+        static void Postfix(Lord newLord)
+        {
+            if (Multiplayer.game == null) return;
+            ScribeUtil.sharedCrossRefs.RegisterLoaded(newLord);
+        }
+    }
+
+    [HarmonyPatch(typeof(LordManager), nameof(LordManager.RemoveLord))]
+    public static class LordManagerRemovePatch
+    {
+        static void Postfix(Lord oldLord)
+        {
+            if (Multiplayer.game == null) return;
+            ScribeUtil.sharedCrossRefs.Unregister(oldLord);
+        }
+    }
+
+    [HarmonyPatch(typeof(LordManager), nameof(LordManager.ExposeData))]
+    public static class LordManagerExposePatch
+    {
+        static void Postfix(LordManager __instance)
+        {
+            if (Multiplayer.game == null) return;
+
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                foreach (var lord in __instance.lords)
+                    ScribeUtil.sharedCrossRefs.RegisterLoaded(lord);
         }
     }
 }
