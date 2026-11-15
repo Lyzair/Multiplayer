@@ -232,7 +232,11 @@ namespace Multiplayer.Client
                 item.thingId = thing.thingIDNumber;
             }
 
-            var hash = Gen.HashCombineInt(hashIn, depth, (int)(item.rngState >> 32), (int)item.rngState);
+            // The compared hash leaves the stack out: peers JIT-inline and Harmony-patch differently, so the same
+            // draw can carry different frames on each side, and a stack-dependent hash marks the first trace as
+            // the difference although both sides drew identically. The RNG state and the thing in context are what
+            // must agree; a missing or extra trace still shows up as the first misaligned entry.
+            var hash = Gen.HashCombineInt(thing?.thingIDNumber ?? -1, item.ticksGame, (int)(item.rngState >> 32), (int)item.rngState);
             item.hash = hash;
 
             OpinionInBuilding.desyncStackTraces.Add(item);
