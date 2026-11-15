@@ -149,7 +149,7 @@ namespace Multiplayer.Client
             finally
             {
                 PostContext();
-                Multiplayer.game.sync.TryAddMapRandomState(map.uniqueID, randState);
+                Multiplayer.game.sync.TryAddMapRandomState(map.uniqueID, randState, mapTicks);
                 eventCount++;
                 tickingMap = null;
 

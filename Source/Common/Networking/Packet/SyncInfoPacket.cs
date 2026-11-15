@@ -50,6 +50,7 @@ public record struct SyncOpinion : IPacketBufferable
     public List<int> traceHashes;
     public bool simulating;
     public RoundModeEnum roundMode;
+    public int firstWorldTick;
 
     public void Bind(PacketBuffer buf)
     {
@@ -64,6 +65,7 @@ public record struct SyncOpinion : IPacketBufferable
 
         buf.Bind(ref simulating);
         buf.BindEnum(ref roundMode);
+        buf.Bind(ref firstWorldTick);
     }
 }
 
@@ -71,10 +73,12 @@ public record struct MapRandomState : IPacketBufferable
 {
     public int mapId;
     public List<uint> randomStates;
+    public int firstTick;
 
     public void Bind(PacketBuffer buf)
     {
         buf.Bind(ref mapId);
         buf.Bind(ref randomStates, BinderOf.UInt());
+        buf.Bind(ref firstTick);
     }
 }

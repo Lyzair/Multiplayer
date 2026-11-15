@@ -170,10 +170,12 @@ namespace Multiplayer.Client
         /// Adds a random state to the worldRandomStates list
         /// </summary>
         /// <param name="state">The state to add</param>
-        public void TryAddWorldRandomState(ulong state)
+        public void TryAddWorldRandomState(ulong state, int worldTick)
         {
             if (!ShouldCollect) return;
             OpinionInBuilding.TryMarkSimulating();
+            if (OpinionInBuilding.firstWorldTick < 0)
+                OpinionInBuilding.firstWorldTick = worldTick;
             OpinionInBuilding.worldRandomStates.Add((uint) (state >> 32));
         }
 
@@ -182,11 +184,14 @@ namespace Multiplayer.Client
         /// </summary>
         /// <param name="map">The map id to add the state to</param>
         /// <param name="state">The state to add</param>
-        public void TryAddMapRandomState(int map, ulong state)
+        public void TryAddMapRandomState(int map, ulong state, int mapTick)
         {
             if (!ShouldCollect) return;
             OpinionInBuilding.TryMarkSimulating();
-            OpinionInBuilding.GetRandomStatesForMap(map).Add((uint) (state >> 32));
+            var mapState = OpinionInBuilding.GetMapStateData(map);
+            if (mapState.firstTick < 0)
+                mapState.firstTick = mapTick;
+            mapState.randomStates.Add((uint) (state >> 32));
         }
 
         /// <summary>

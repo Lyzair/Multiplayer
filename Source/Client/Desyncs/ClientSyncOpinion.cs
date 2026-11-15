@@ -17,6 +17,7 @@ namespace Multiplayer.Client
         public List<uint> commandRandomStates = new();
         public List<uint> worldRandomStates = new();
         public List<MapRandomStateData> mapStates = new();
+        public int firstWorldTick = -1;
 
         // todo Unused for now
         public List<int> pawnCapacityHashes = new();
@@ -43,9 +44,19 @@ namespace Multiplayer.Client
                      join map2 in other.mapStates on map1.mapId equals map2.mapId
                      select (map1, map2))
             {
+                var clock = SyncClockCheck.Compare($"on map {g.map1.mapId}",
+                    g.map1.firstTick, g.map1.randomStates.Count, g.map2.firstTick, g.map2.randomStates.Count);
+                if (clock != null)
+                    return clock;
+
                 if (!g.map1.randomStates.SequenceEqual(g.map2.randomStates))
                     return $"Wrong random state on map {g.map1.mapId}";
             }
+
+            var worldClock = SyncClockCheck.Compare("for the world",
+                firstWorldTick, worldRandomStates.Count, other.firstWorldTick, other.worldRandomStates.Count);
+            if (worldClock != null)
+                return worldClock;
 
             if (!worldRandomStates.SequenceEqual(other.worldRandomStates))
                 return "Wrong random state for the world";
@@ -59,12 +70,14 @@ namespace Multiplayer.Client
             return null;
         }
 
-        public List<uint> GetRandomStatesForMap(int mapId)
+        public List<uint> GetRandomStatesForMap(int mapId) => GetMapStateData(mapId).randomStates;
+
+        public MapRandomStateData GetMapStateData(int mapId)
         {
             var result = mapStates.Find(m => m.mapId == mapId);
-            if (result != null) return result.randomStates;
+            if (result != null) return result;
             mapStates.Add(result = new MapRandomStateData(mapId));
-            return result.randomStates;
+            return result;
         }
 
         public byte[] Serialize()
@@ -86,6 +99,11 @@ namespace Multiplayer.Client
             writer.WriteBool(simulating);
             writer.WriteShort((short)roundMode);
 
+            // Clock data last, so older desync bundles still read
+            writer.WriteInt32(firstWorldTick);
+            foreach (var map in mapStates)
+                writer.WriteInt32(map.firstTick);
+
             return writer.ToArray();
         }
 
@@ -94,7 +112,8 @@ namespace Multiplayer.Client
             commandRandomStates = sync.commandRandomStates,
             worldRandomStates = sync.worldRandomStates,
             mapStates = sync.mapRandomStates.Select(state => new MapRandomStateData(state.mapId)
-                { randomStates = state.randomStates }).ToList(),
+                { randomStates = state.randomStates, firstTick = state.firstTick }).ToList(),
+            firstWorldTick = sync.firstWorldTick,
             desyncStackTraceHashes = sync.traceHashes,
             simulating = sync.simulating,
             roundMode = sync.roundMode
@@ -106,7 +125,8 @@ namespace Multiplayer.Client
             commandRandomStates = commandRandomStates,
             worldRandomStates = worldRandomStates,
             mapRandomStates = mapStates.Select(state => new MapRandomState
-                { mapId = state.mapId, randomStates = state.randomStates }).ToList(),
+                { mapId = state.mapId, randomStates = state.randomStates, firstTick = state.firstTick }).ToList(),
+            firstWorldTick = firstWorldTick,
             traceHashes = desyncStackTraceHashes,
             simulating = simulating,
             roundMode = roundMode
@@ -132,6 +152,14 @@ namespace Multiplayer.Client
             var simulating = data.ReadBool();
             var roundMode = data.ReadShort();
 
+            var firstWorldTick = -1;
+            if (data.Left >= 4 * (1 + maps.Count))
+            {
+                firstWorldTick = data.ReadInt32();
+                foreach (var map in maps)
+                    map.firstTick = data.ReadInt32();
+            }
+
             return new ClientSyncOpinion(startTick)
             {
                 commandRandomStates = cmds,
@@ -139,7 +167,8 @@ namespace Multiplayer.Client
                 mapStates = maps,
                 desyncStackTraceHashes = traceHashes,
                 simulating = simulating,
-                roundMode = (RoundModeEnum)roundMode
+                roundMode = (RoundModeEnum)roundMode,
+                firstWorldTick = firstWorldTick
             };
         }
 

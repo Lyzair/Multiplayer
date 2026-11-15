@@ -138,12 +138,13 @@ public class PacketTest
             worldRandomStates = [10, 20, 30],
             mapRandomStates =
             [
-                new MapRandomState { mapId = 1, randomStates = [111, 222] },
-                new MapRandomState { mapId = 2, randomStates = [333, 444, 555] }
+                new MapRandomState { mapId = 1, randomStates = [111, 222], firstTick = 5000 },
+                new MapRandomState { mapId = 2, randomStates = [333, 444, 555], firstTick = -1 }
             ],
             traceHashes = [999, 888, 777],
             simulating = true,
-            roundMode = RoundModeEnum.ToNearest
+            roundMode = RoundModeEnum.ToNearest,
+            firstWorldTick = 4999
         };
 
         yield return new ClientSyncInfoPacket { SyncOpinion = sampleOpinion };
