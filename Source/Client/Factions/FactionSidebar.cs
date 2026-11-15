@@ -21,6 +21,13 @@ namespace Multiplayer.Client
         private static bool setupNextMapFromTickZero;
         private static ScenarioDef chosenScenario = ScenarioDefOf.Crashlanded;
 
+        // The configuration pages replace the game's Scenario and InitData on this client only. Keep the
+        // originals and put them back when the pages are done, or the simulation keeps running against the
+        // page state on this client alone (stat factors, scenario parts, InitData checks) and desyncs.
+        private static bool configFlowActive;
+        private static Scenario configFlowPrevScenario;
+        private static GameInitData configFlowPrevInitData;
+
         private static Vector2 joinFactionScroll;
 
         private enum SidebarTabs
@@ -399,6 +406,7 @@ namespace Multiplayer.Client
             finally
             {
                 Current.programStateInt = prevState;
+                EndConfigurationFlow();
             }
         }
 
@@ -422,25 +430,72 @@ namespace Multiplayer.Client
             Page_ChooseIdeo_Multifaction ideologyConfigPage = null;
             Page_ConfigureStartingPawns pawnConfigPage = null;
 
-            InitializeDataForGameConfigurationPages();
+            BeginConfigurationFlow();
 
-            ideologyConfigPage = TryGetIdeologyConfigurationPage();
-
-            pawnConfigPage = new Page_ConfigureStartingPawns_Multifaction()
+            try
             {
-                nextAct = () =>
+                InitializeDataForGameConfigurationPages();
+
+                ideologyConfigPage = TryGetIdeologyConfigurationPage();
+
+                pawnConfigPage = new Page_ConfigureStartingPawns_Multifaction()
                 {
-                    IdeologyData ideologyData = ideologyConfigPage?.GetIdeologyData() ?? new IdeologyData();
-                    DoCreateFaction(ideologyData, true);
-                }
-            };
+                    nextAct = () =>
+                    {
+                        IdeologyData ideologyData = ideologyConfigPage?.GetIdeologyData() ?? new IdeologyData();
+                        DoCreateFaction(ideologyData, true);
+                    }
+                };
 
-            if (ideologyConfigPage != null)
-                gameConfigurationPages.Add(ideologyConfigPage);
+                if (ideologyConfigPage != null)
+                    gameConfigurationPages.Add(ideologyConfigPage);
 
-            gameConfigurationPages.Add(pawnConfigPage);
+                gameConfigurationPages.Add(pawnConfigPage);
 
-            Find.WindowStack.Add(PageUtility.StitchedPages(gameConfigurationPages));
+                Find.WindowStack.Add(PageUtility.StitchedPages(gameConfigurationPages));
+            }
+            catch
+            {
+                EndConfigurationFlow();
+                throw;
+            }
+        }
+
+        private static void BeginConfigurationFlow()
+        {
+            if (configFlowActive) return;
+
+            configFlowPrevScenario = Current.Game.Scenario;
+            configFlowPrevInitData = Current.Game.InitData;
+            configFlowActive = true;
+        }
+
+        internal static void EndConfigurationFlow()
+        {
+            if (!configFlowActive) return;
+            configFlowActive = false;
+
+            if (Current.Game != null)
+            {
+                Current.Game.Scenario = configFlowPrevScenario;
+                Current.Game.InitData = configFlowPrevInitData;
+            }
+
+            configFlowPrevScenario = null;
+            configFlowPrevInitData = null;
+        }
+
+        // Called when a configuration page closes. Stepping between the stitched pages closes one and opens the
+        // next in the same frame, so the flow has ended only if no page is open on the next frame.
+        internal static void EndConfigurationFlowIfNoPageOpen()
+        {
+            if (!configFlowActive) return;
+
+            OnMainThread.Enqueue(() =>
+            {
+                if (Find.WindowStack == null || !Find.WindowStack.Windows.Any(w => w is Page))
+                    EndConfigurationFlow();
+            });
         }
         private static void InitializeDataForGameConfigurationPages()
         {

@@ -15,7 +15,17 @@ namespace Multiplayer.Client.Factions
             _scenario = Find.Scenario;
 
             GenerateTemporaryFaction();
-            GeneratePawnsForConfigurePage();
+
+            try
+            {
+                GeneratePawnsForConfigurePage();
+            }
+            catch
+            {
+                // The window is not added when PreOpen throws, so PostClose never runs to remove the faction.
+                CleanUpTemporaryFaction();
+                throw;
+            }
         }
 
         public override void PostClose()
@@ -23,6 +33,7 @@ namespace Multiplayer.Client.Factions
             base.PostClose();
 
             CleanUpTemporaryFaction();
+            FactionSidebar.EndConfigurationFlowIfNoPageOpen();
         }
 
         public override void DoNext()

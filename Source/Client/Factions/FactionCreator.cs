@@ -179,14 +179,13 @@ public static class FactionCreator
 
     private static void PrepareGameInitData(int sessionId, Scenario scenario, bool self, List<ThingDefCount> startingPossessions)
     {
-        if (!self)
+        // Every peer starts from fresh InitData. The issuer's own configuration-page InitData (startedFromEntry,
+        // page-chosen counts) is local and is restored to the game's original when the pages close.
+        Current.Game.InitData = new GameInitData()
         {
-            Current.Game.InitData = new GameInitData()
-            {
-                startingPawnCount = GetStartingPawnsCountForScenario(scenario),
-                gameToLoad = preventSpecialCalculationPathInGenTicksTicksAbs
-            };
-        }
+            startingPawnCount = GetStartingPawnsCountForScenario(scenario),
+            gameToLoad = preventSpecialCalculationPathInGenTicksTicksAbs
+        };
 
         if (pawnStore.TryGetValue(sessionId, out var pawns))
         {

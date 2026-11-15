@@ -60,6 +60,12 @@ public class Page_ChooseIdeo_Multifaction : Page
         return base.CanDoNext();
     }   
 
+    public override void PostClose()
+    {
+        base.PostClose();
+        FactionSidebar.EndConfigurationFlowIfNoPageOpen();
+    }
+
     public IdeologyData GetIdeologyData()
     {
         return new IdeologyData(pageChooseIdeo.selectedIdeo, pageChooseIdeo.selectedStructure, pageChooseIdeo.selectedStyles);
