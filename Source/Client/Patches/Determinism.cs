@@ -375,6 +375,32 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    // Need_Mood.CurInstantLevel caches its value per TicksGame. The interface (needs tab, mood bar arrow,
+    // tooltips, bridge/mod readers) runs at the same TicksGame value as the commands executed before the next
+    // tick, and right after a load it sums the thoughts while the situational cache is still empty (the
+    // interface may not rebuild it, see above). Let the interface compute its value but leave the cache as
+    // the simulation had it, so a simulation read at that tick never sees an interface-time value.
+    [HarmonyPatch(typeof(Need_Mood), nameof(Need_Mood.CurInstantLevel), MethodType.Getter)]
+    static class DontCacheInstantMoodInInterface
+    {
+        static void Prefix(Need_Mood __instance, out (int tick, float mood)? __state)
+        {
+            __state = null;
+            if (Multiplayer.Client == null || Multiplayer.Ticking || Multiplayer.ExecutingCmds) return;
+
+            __state = (__instance.lastInstantMoodCheckTick, __instance.lastInstantMood);
+            // Force a fresh computation instead of returning a value cached by the simulation at another state
+            __instance.lastInstantMoodCheckTick = int.MinValue;
+        }
+
+        static void Finalizer((int tick, float mood)? __state, Need_Mood __instance)
+        {
+            if (__state is not { } prev) return;
+            __instance.lastInstantMoodCheckTick = prev.tick;
+            __instance.lastInstantMood = prev.mood;
+        }
+    }
+
     [HarmonyPatch(typeof(SituationalThoughtHandler), nameof(SituationalThoughtHandler.Notify_SituationalThoughtsDirty))]
     static class NotifyThoughtsDirtyPatch
     {
