@@ -87,6 +87,10 @@ public static class FactionCreator
                 // todo setting faction of self
                 Multiplayer.Client.Send(new ClientSetFactionPacket(Multiplayer.session.playerId, newFaction.loadID));
             }
+
+            // Vanilla clears InitData once a game has started (Game.InitNewGame). Do the same, or every peer that
+            // saw a faction being created keeps a non-null InitData that a peer joining later does not have.
+            Current.Game.InitData = null;
         }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
     }
 
