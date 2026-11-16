@@ -148,13 +148,28 @@ namespace Multiplayer.Client.AsyncTime
         static void Postfix(ref bool __result)
         {
             if (Multiplayer.Client == null) return;
-            if (WorldRendererUtility.WorldSelected) return;
             if (FactionCreator.generatingMap) return;
 
-            // No current map: a spectator in multifaction (e.g. configuring a new faction's starting pawns, where
-            // pawn generation reads TickManager.Paused) has no map of its own yet. Use the world's time then.
-            ITickable tickable = Find.CurrentMap?.AsyncTime();
-            tickable ??= Multiplayer.AsyncWorldTime;
+            ITickable tickable;
+
+            if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
+            {
+                // Simulation must answer from the tickable being ticked or commanded, the same on every client.
+                // The viewed map (Find.CurrentMap, WorldSelected) is local UI state: under async time two clients
+                // viewing differently paused maps would otherwise read different values in the same tick.
+                tickable = Multiplayer.MapContext?.AsyncTime();
+                tickable ??= Multiplayer.AsyncWorldTime;
+            }
+            else
+            {
+                if (WorldRendererUtility.WorldSelected) return;
+
+                // No current map: a spectator in multifaction (e.g. configuring a new faction's starting pawns, where
+                // pawn generation reads TickManager.Paused) has no map of its own yet. Use the world's time then.
+                tickable = Find.CurrentMap?.AsyncTime();
+                tickable ??= Multiplayer.AsyncWorldTime;
+            }
+
             if (tickable == null) return;
 
             var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : tickable.DesiredTimeSpeed;
