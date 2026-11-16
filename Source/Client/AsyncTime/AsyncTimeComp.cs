@@ -175,9 +175,18 @@ namespace Multiplayer.Client
         }
 
         private TimeSnapshot? prevTime;
+        private int contextDepth;
 
+        // PreContext/PostContext must nest: quest getters (SetContextForQuest), Quest.Accept and
+        // IncidentWorker.TryExecute enter a map's context from inside that same map's tick or command.
+        // A second PreContext used to overwrite prevTime with the map's own clock, so the outer
+        // PostContext left TicksGame at the map's clock instead of the world clock - the next world
+        // tick then ran with a peer-dependent TicksGame (desync 12: RimRelations' 30000-tick gate) -
+        // and it reset Rand to the stale randState field, replaying draws. A nested entry is a no-op.
         public void PreContext()
         {
+            if (contextDepth++ > 0) return;
+
             map.PushFaction(
                 !Multiplayer.GameComp.multifaction || map.ParentFaction is { IsPlayer: true }
                     ? map.ParentFaction
@@ -195,7 +204,11 @@ namespace Multiplayer.Client
 
         public void PostContext()
         {
+            if (contextDepth == 0) return;
+            if (--contextDepth > 0) return;
+
             prevTime?.Set();
+            prevTime = null;
 
             randState = Rand.StateCompressed;
             Rand.PopState();

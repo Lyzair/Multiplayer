@@ -141,8 +141,24 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         }
     }
 
+    private static int ticksGameMismatchReports;
+
     public void PreContext()
     {
+        // Outside any map context TicksGame is the world clock; only the world tick advances it and every
+        // map context restores it. A context that does not (see AsyncTimeComp.PreContext) leaves a map's
+        // clock behind, and the world tick would read a peer-dependent TicksGame. Pin it and report.
+        var tickManager = Find.TickManager;
+        if (tickManager.ticksGameInt != worldTicks)
+        {
+            if (ticksGameMismatchReports < 20 || ticksGameMismatchReports % 1000 == 0)
+                Log.Warning($"MP: world context entered with TicksGame {tickManager.ticksGameInt} != worldTicks {worldTicks} " +
+                            $"(current map {Find.CurrentMap?.uniqueID.ToString() ?? "none"}, map ticks " +
+                            $"{string.Join(",", Find.Maps.Select(m => m.uniqueID + "=" + m.AsyncTime().mapTicks))}), pinned to worldTicks");
+            ticksGameMismatchReports++;
+            tickManager.ticksGameInt = worldTicks;
+        }
+
         Find.TickManager.CurTimeSpeed = DesiredTimeSpeed;
         Rand.PushState();
         Rand.StateCompressed = randState;
