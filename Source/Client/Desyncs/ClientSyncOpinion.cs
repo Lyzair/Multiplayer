@@ -80,32 +80,8 @@ namespace Multiplayer.Client
             return result;
         }
 
-        public byte[] Serialize()
-        {
-            var writer = new ByteWriter();
-
-            writer.WriteInt32(startTick);
-            writer.WritePrefixedUInts(commandRandomStates);
-            writer.WritePrefixedUInts(worldRandomStates);
-
-            writer.WriteInt32(mapStates.Count);
-            foreach (var map in mapStates)
-            {
-                writer.WriteInt32(map.mapId);
-                writer.WritePrefixedUInts(map.randomStates);
-            }
-
-            writer.WritePrefixedInts(desyncStackTraceHashes);
-            writer.WriteBool(simulating);
-            writer.WriteShort((short)roundMode);
-
-            // Clock data last, so older desync bundles still read
-            writer.WriteInt32(firstWorldTick);
-            foreach (var map in mapStates)
-                writer.WriteInt32(map.firstTick);
-
-            return writer.ToArray();
-        }
+        /// <summary>Same bytes as the network opinion (<see cref="SyncOpinion.ToBytes"/>).</summary>
+        public byte[] Serialize() => ToNet().ToBytes();
 
         public static ClientSyncOpinion FromNet(SyncOpinion sync) => new(sync.startTick)
         {
@@ -132,45 +108,11 @@ namespace Multiplayer.Client
             roundMode = roundMode
         };
 
-        public static ClientSyncOpinion Deserialize(ByteReader data)
-        {
-            var startTick = data.ReadInt32();
+        /// <summary>An opinion as sent over the network and kept in the server's world data.</summary>
+        public static ClientSyncOpinion FromNetBytes(byte[] bytes) => FromNet(SyncOpinion.FromBytes(bytes));
 
-            var cmds = new List<uint>(data.ReadPrefixedUInts());
-            var world = new List<uint>(data.ReadPrefixedUInts());
-
-            var maps = new List<MapRandomStateData>();
-            int mapCount = data.ReadInt32();
-            for (int i = 0; i < mapCount; i++)
-            {
-                int mapId = data.ReadInt32();
-                var mapData = new List<uint>(data.ReadPrefixedUInts());
-                maps.Add(new MapRandomStateData(mapId) { randomStates = mapData });
-            }
-
-            var traceHashes = new List<int>(data.ReadPrefixedInts());
-            var simulating = data.ReadBool();
-            var roundMode = data.ReadShort();
-
-            var firstWorldTick = -1;
-            if (data.Left >= 4 * (1 + maps.Count))
-            {
-                firstWorldTick = data.ReadInt32();
-                foreach (var map in maps)
-                    map.firstTick = data.ReadInt32();
-            }
-
-            return new ClientSyncOpinion(startTick)
-            {
-                commandRandomStates = cmds,
-                worldRandomStates = world,
-                mapStates = maps,
-                desyncStackTraceHashes = traceHashes,
-                simulating = simulating,
-                roundMode = (RoundModeEnum)roundMode,
-                firstWorldTick = firstWorldTick
-            };
-        }
+        /// <summary>A desync bundle's sync_local/sync_remote entry, including older bundle layouts.</summary>
+        public static ClientSyncOpinion FromBundleBytes(byte[] bytes) => FromNet(SyncOpinion.FromBundleBytes(bytes));
 
         public void TryMarkSimulating()
         {

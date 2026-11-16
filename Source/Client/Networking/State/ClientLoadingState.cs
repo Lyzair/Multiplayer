@@ -122,7 +122,7 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         int syncInfos = data.ReadInt32();
         var initialOpinions = new List<ClientSyncOpinion>(syncInfos);
         for (int i = 0; i < syncInfos; i++)
-            initialOpinions.Add(ClientSyncOpinion.Deserialize(new ByteReader(data.ReadPrefixedBytes())));
+            initialOpinions.Add(ClientSyncOpinion.FromNetBytes(data.ReadPrefixedBytes()));
 
         Log.Message(syncInfos > 0
             ? $"Initial sync opinions: {initialOpinions.First().startTick}...{initialOpinions.Last().startTick}"

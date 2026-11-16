@@ -190,7 +190,7 @@ namespace Multiplayer.Client
         {
             builder.AppendLine($"[{filename}]");
 
-            var sync = ClientSyncOpinion.Deserialize(new ByteReader(bytes));
+            var sync = ClientSyncOpinion.FromBundleBytes(bytes);
             builder.AppendLine($"Start: {sync.startTick}");
             builder.AppendLine($"Was simulating: {sync.simulating}");
             builder.AppendLine($"Map count: {sync.mapStates.Count}");
