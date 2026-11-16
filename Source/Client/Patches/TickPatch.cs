@@ -5,6 +5,7 @@ using System.Linq;
 using HarmonyLib;
 using LudeonTK;
 using Multiplayer.Client.AsyncTime;
+using Multiplayer.Client.Factions;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld.Planet;
@@ -64,8 +65,18 @@ namespace Multiplayer.Client
         static bool Prefix()
         {
             if (Multiplayer.Client == null) return true;
-            if (!ShouldHandle) return false;
-            if (Frozen) return false;
+
+            // Keeps a client's faction creation page state out of the commands and ticks run here
+            using (FactionConfigFlow.EnterSimulation())
+                RunFrame();
+
+            return false;
+        }
+
+        private static void RunFrame()
+        {
+            if (!ShouldHandle) return;
+            if (Frozen) return;
 
             int ticksBehind = tickUntil - Timer;
             realTime += Time.deltaTime * 1000f;
@@ -121,8 +132,6 @@ namespace Multiplayer.Client
                 SimpleProfiler.Pause();
 
             CheckFinishSimulating();
-
-            return false;
         }
 
         private static void CheckFinishSimulating()
@@ -192,6 +201,7 @@ namespace Multiplayer.Client
 
         public static void DoUpdate(out bool worked)
         {
+            using var _ = FactionConfigFlow.EnterSimulation();
             worked = false;
             updateTimer.Restart();
 
@@ -206,6 +216,7 @@ namespace Multiplayer.Client
 
         public static void DoTicks(int ticks)
         {
+            using var _ = FactionConfigFlow.EnterSimulation();
             for (int i = 0; i < ticks; i++)
             {
                 bool worked = false;

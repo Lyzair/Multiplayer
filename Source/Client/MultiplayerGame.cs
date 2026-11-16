@@ -77,6 +77,7 @@ namespace Multiplayer.Client
             typeof(SymbolResolver_SingleThing).TypeInitializer.Invoke(null, null);
 
             FactionCreator.ClearData();
+            FactionConfigFlow.Reset();
         }
 
         public static void ClearPortraits()

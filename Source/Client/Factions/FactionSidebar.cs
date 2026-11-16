@@ -21,13 +21,6 @@ namespace Multiplayer.Client
         private static bool setupNextMapFromTickZero;
         private static ScenarioDef chosenScenario = ScenarioDefOf.Crashlanded;
 
-        // The configuration pages replace the game's Scenario and InitData on this client only. Keep the
-        // originals and put them back when the pages are done, or the simulation keeps running against the
-        // page state on this client alone (stat factors, scenario parts, InitData checks) and desyncs.
-        private static bool configFlowActive;
-        private static Scenario configFlowPrevScenario;
-        private static GameInitData configFlowPrevInitData;
-
         private static Vector2 joinFactionScroll;
 
         private enum SidebarTabs
@@ -461,35 +454,17 @@ namespace Multiplayer.Client
             }
         }
 
-        private static void BeginConfigurationFlow()
-        {
-            if (configFlowActive) return;
+        // The configuration pages replace the game's Scenario and InitData on this client only. FactionConfigFlow
+        // keeps them out of the simulation while the pages are open and puts the game's own back when they are done.
+        private static void BeginConfigurationFlow() => FactionConfigFlow.Begin();
 
-            configFlowPrevScenario = Current.Game.Scenario;
-            configFlowPrevInitData = Current.Game.InitData;
-            configFlowActive = true;
-        }
-
-        internal static void EndConfigurationFlow()
-        {
-            if (!configFlowActive) return;
-            configFlowActive = false;
-
-            if (Current.Game != null)
-            {
-                Current.Game.Scenario = configFlowPrevScenario;
-                Current.Game.InitData = configFlowPrevInitData;
-            }
-
-            configFlowPrevScenario = null;
-            configFlowPrevInitData = null;
-        }
+        internal static void EndConfigurationFlow() => FactionConfigFlow.End();
 
         // Called when a configuration page closes. Stepping between the stitched pages closes one and opens the
         // next in the same frame, so the flow has ended only if no page is open on the next frame.
         internal static void EndConfigurationFlowIfNoPageOpen()
         {
-            if (!configFlowActive) return;
+            if (!FactionConfigFlow.Active) return;
 
             OnMainThread.Enqueue(() =>
             {

@@ -47,10 +47,7 @@ namespace Multiplayer.Client.Factions
         {
             if (_temporaryFactionForPawnCreation == null) return;
 
-            Find.FactionManager.Remove(_temporaryFactionForPawnCreation);
-            Find.FactionManager.toRemove.Remove(_temporaryFactionForPawnCreation);
-
-            Current.Game.InitData.playerFaction = null;
+            FactionConfigFlow.RemoveTemporaryFaction(_temporaryFactionForPawnCreation);
             _temporaryFactionForPawnCreation = null;
         }
 
@@ -59,7 +56,8 @@ namespace Multiplayer.Client.Factions
             _temporaryFactionForPawnCreation = FactionGenerator.NewGeneratedFaction(new FactionGeneratorParms(_scenario.playerFaction.factionDef));
             _temporaryFactionForPawnCreation.temporary = true;
 
-            Find.FactionManager.Add(_temporaryFactionForPawnCreation);
+            // Registered with FactionConfigFlow, which keeps it out of the game while the simulation runs.
+            FactionConfigFlow.AddTemporaryFaction(_temporaryFactionForPawnCreation);
         }
 
         private void GeneratePawnsForConfigurePage()
