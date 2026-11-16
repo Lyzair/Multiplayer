@@ -174,10 +174,14 @@ namespace Multiplayer.Client
                 .Where(f => !PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead.Any(p => p.Faction == f))
                 .ToList();
 
+            // Vanilla's FactionManager.Remove (only allowed for temporary factions) also drops the faction from
+            // every map's PawnDestinationReservationManager and ListerBuildings, letters, play log, quests, ideos,
+            // tales and map events, and recaches. Removing it from allFactions alone left those references in the
+            // save the host reloads and sends to joiners: "Null key while loading dictionary ... reservedDestinations".
             foreach (var faction in leftovers)
             {
-                faction.RemoveAllRelations();
-                Find.FactionManager.allFactions.Remove(faction);
+                faction.temporary = true;
+                Find.FactionManager.Remove(faction);
             }
 
             if (leftovers.Count > 0)
