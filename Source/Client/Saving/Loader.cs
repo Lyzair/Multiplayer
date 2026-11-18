@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Xml;
 using HarmonyLib;
+using Multiplayer.Client.Patches;
 using Multiplayer.Common;
+using RimWorld.Planet;
 using Verse;
 using Verse.Profile;
 
@@ -75,9 +78,32 @@ public static class Loader
         );
         Multiplayer.game.myFactionLoading = null;
 
+        RestoreCurrentMap();
+
         Multiplayer.AsyncWorldTime.cmds = new Queue<ScheduledCommand>(
             Multiplayer.session.dataSnapshot.MapCmds.GetValueSafe(ScheduledCommand.Global) ?? []);
         // Map cmds are added in MapAsyncTimeComp.FinalizeInit
+    }
+
+    // Multifaction join points drop currentMapIndex (SaveLoad.CreateGameDataSnapshot), so the game loads with no current
+    // map. A fresh joiner is a spectator and picks a faction (FactionSidebar sets the map), but a client that loads
+    // straight into its faction (rejoin, "Try resync") or a host loading a multifaction replay would sit on the world
+    // view with its own map unreachable. Put it back on the map it last reported viewing, else its faction's home map.
+    // Local view state only; VTRSync is suspended here and reports the map once simulation finishes.
+    private static void RestoreCurrentMap()
+    {
+        if (Find.CurrentMap != null || !Multiplayer.GameComp.multifaction) return;
+        if (VTRSync.lastMovedToMapId == VTRSync.WorldMapId) return;
+
+        var faction = Multiplayer.RealPlayerFaction;
+        if (faction == null || faction == Multiplayer.WorldComp.spectatorFaction) return;
+
+        var map = Find.Maps.FirstOrDefault(m => m.uniqueID == VTRSync.lastMovedToMapId)
+                  ?? Find.Maps.FirstOrDefault(m => m.ParentFaction == faction && !m.IsPocketMap);
+        if (map == null) return;
+
+        Current.Game.CurrentMap = map;
+        Find.World.renderer.wantedMode = WorldRenderMode.None;
     }
 
     private static XmlDocument DataSnapshotToXml(GameDataSnapshot dataSnapshot, List<int> mapsToLoad)
