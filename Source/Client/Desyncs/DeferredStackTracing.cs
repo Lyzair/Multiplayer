@@ -49,6 +49,7 @@ namespace Multiplayer.Client.Desyncs
         {
             if (!SupportsDeferredStackTracing) return false;
             if (Multiplayer.Client == null) return false;
+            if (!SimulationThread.IsCurrent) return false;
             if (Multiplayer.settings.desyncTracingMode == DesyncTracingMode.None) return false;
             if (Multiplayer.game == null) return false;
 

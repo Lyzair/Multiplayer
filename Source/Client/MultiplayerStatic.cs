@@ -48,6 +48,7 @@ namespace Multiplayer.Client
 
         static MultiplayerStatic()
         {
+            Desyncs.SimulationThread.Claim();
             Native.InitLmfPtr(
                 Application.platform switch
                 {
