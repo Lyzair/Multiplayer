@@ -462,6 +462,7 @@ namespace Multiplayer.Client
 
             public const LookMode DelegateMode = (LookMode)101;
             public const LookMode PlainObjectMode = (LookMode)100;
+            public const LookMode IncidentWorkerMode = (LookMode)102;
 
             public FieldSave(PersistentDialog<T> parent, Type type, object value) : this(parent)
             {
@@ -481,11 +482,26 @@ namespace Multiplayer.Client
                     mode = LookMode.Reference;
                 else if (typeof(IExposable).IsAssignableFrom(type))
                     mode = LookMode.Deep;
+                else if (value is IncidentWorker)
+                    mode = IncidentWorkerMode;
                 else
                     mode = PlainObjectMode;
             }
 
             private Dictionary<string, int> fields;
+            private IncidentDef incidentDef;
+
+            // An IncidentWorker is not compiler-generated but a lambda in an incident's dialog captures it as
+            // `<>4__this` (Hospitality's IncidentWorker_VisitorGroup). Workers are per-def singletons: restore def.Worker.
+            // Saves written before IncidentWorkerMode stored the worker as a plain object without its def: take the
+            // first IncidentDef using that worker class (DefDatabase order is the same on every peer).
+            static object ResolveIncidentWorker(Type type, IncidentDef def)
+            {
+                def ??= DefDatabase<IncidentDef>.AllDefsListForReading.FirstOrDefault(d => d.workerClass == type);
+                if (def == null) return null;
+                var worker = def.Worker;
+                return type == null || type.IsInstanceOfType(worker) ? worker : null;
+            }
 
             private string methodDeclaringType;
             private string methodName;
@@ -527,6 +543,18 @@ namespace Multiplayer.Client
                     if (Scribe.mode == LoadSaveMode.LoadingVars)
                         value = args[0];
                 }
+                else if (mode == IncidentWorkerMode)
+                {
+                    if (Scribe.mode == LoadSaveMode.Saving)
+                        incidentDef = ((IncidentWorker)value).def;
+                    Scribe_Defs.Look(ref incidentDef, "incidentDef");
+                    if (Scribe.mode == LoadSaveMode.LoadingVars)
+                    {
+                        value = ResolveIncidentWorker(type, incidentDef);
+                        if (value == null)
+                            Log.Warning($"Persistent dialog field deserialization: no IncidentDef for worker {typeName}");
+                    }
+                }
                 else if (mode == PlainObjectMode)
                 {
                     if (Scribe.mode == LoadSaveMode.Saving)
@@ -541,17 +569,31 @@ namespace Multiplayer.Client
 
                     if (Scribe.mode == LoadSaveMode.LoadingVars)
                     {
-                        if (!type.IsCompilerGenerated())
-                            throw new Exception($"Persistent dialog field deserialization: Unsupported plain object type: {type.FullName}");
+                        if (type != null && typeof(IncidentWorker).IsAssignableFrom(type))
+                        {
+                            value = ResolveIncidentWorker(type, null);
+                            if (value == null)
+                                Log.Warning($"Persistent dialog field deserialization: no IncidentDef for worker {typeName}");
+                            return;
+                        }
+
+                        if (type == null || !type.IsCompilerGenerated())
+                            throw new Exception($"Persistent dialog field deserialization: Unsupported plain object type: {typeName}");
 
                         value = Activator.CreateInstance(type);
                         Scribe_Collections.Look(ref fields, "fields");
                     }
 
-                    if (Scribe.mode == LoadSaveMode.PostLoadInit && value != null)
+                    if (Scribe.mode == LoadSaveMode.PostLoadInit && value != null && fields != null)
                     {
+                        // A field whose value failed to load (null entry, or -1 = not found at save time) stays default
+                        // instead of failing the whole PostLoadInit.
                         foreach (var kv in fields)
-                            value.SetPropertyOrField(kv.Key, parent.fieldValues[kv.Value].value);
+                        {
+                            var saved = parent.fieldValues.ElementAtOrDefault(kv.Value);
+                            if (saved != null)
+                                value.SetPropertyOrField(kv.Key, saved.value);
+                        }
                     }
                 }
                 else if (mode == DelegateMode)
@@ -578,7 +620,12 @@ namespace Multiplayer.Client
                     {
                         if (targetIndex != -1)
                         {
-                            object target = parent.fieldValues[targetIndex].value;
+                            object target = parent.fieldValues.ElementAtOrDefault(targetIndex)?.value;
+                            if (target == null)
+                            {
+                                Log.Warning($"Persistent dialog field deserialization: delegate {methodName} lost its target");
+                                return;
+                            }
                             value = Delegate.CreateDelegate(
                                 type,
                                 target,
