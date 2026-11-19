@@ -24,6 +24,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Client\Patches\InterfaceCreatedCacheEntries.cs" Link="Client\InterfaceCreatedCacheEntries.cs" />
       <ProjectReference Include="..\ChatCommandContracts\ChatCommandContracts.csproj" />
       <ProjectReference Include="..\Common\Common.csproj" />
       <ProjectReference Include="..\SourceGen\SourceGen.csproj" ReferenceOutputAssembly="true" />
