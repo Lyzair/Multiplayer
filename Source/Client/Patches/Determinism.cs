@@ -751,4 +751,31 @@ namespace Multiplayer.Client.Patches
     }
 
 
+    // Vanilla PawnFlyer moves its Position (its thing-grid cell, and with it the flying pawn's PositionHeld)
+    // only in RecomputePosition, which only DrawPos and DynamicDrawPhaseAt call: the flyer's cell followed each
+    // peer's rendering - a peer looking at another map, the world, or drawing once per several ticks kept an
+    // older cell. The flying pawn is ticked during the flight (IThingHolderTickable), so its AmbientTemperature
+    // (hypothermia / heatstroke givers) and roof/room reads came from different cells per peer. In MP the
+    // position is recomputed in the simulation after every flyer tick and on spawn; a later draw at the same
+    // ticksFlying is then a no-op (positionLastComputedTick), so rendering no longer moves the thing.
+    [HarmonyPatch(typeof(PawnFlyer), nameof(PawnFlyer.TickInterval))]
+    static class PawnFlyerPositionTickPatch
+    {
+        static void Postfix(PawnFlyer __instance)
+        {
+            if (Multiplayer.Client != null && __instance.Spawned && __instance.FlyingThing != null)
+                __instance.RecomputePosition();
+        }
+    }
+
+    [HarmonyPatch(typeof(PawnFlyer), nameof(PawnFlyer.SpawnSetup))]
+    static class PawnFlyerPositionSpawnPatch
+    {
+        static void Postfix(PawnFlyer __instance)
+        {
+            if (Multiplayer.Client != null && __instance.Spawned && __instance.FlyingThing != null)
+                __instance.RecomputePosition();
+        }
+    }
+
 }
