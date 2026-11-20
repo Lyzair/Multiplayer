@@ -234,6 +234,7 @@ namespace Multiplayer.Client
 
             Find.WindowStack?.WindowOfType<ServerBrowser>()?.Cleanup(true);
             SyncFieldUtil.ClearAllBufferedChanges();
+            ModSettingsSync.Reset();
 
             if (arbiterInstance)
             {

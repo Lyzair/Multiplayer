@@ -71,6 +71,7 @@ namespace Multiplayer.Client
                 localServer.startingTimer = TickPatch.Timer;
             }
 
+            ModSettingsSync.configSyncEnabled = settings.syncConfigs;
             var initData = ClientJoiningState.CreateInitDataPacket(settings.syncConfigs);
             localServer.StartInitData().SetResult(ServerInitData.FromNet(initData));
         }

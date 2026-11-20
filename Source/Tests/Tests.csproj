@@ -24,6 +24,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Client\Util\ModSettingsSyncCore.cs" Link="Client\ModSettingsSyncCore.cs" />
       <ProjectReference Include="..\ChatCommandContracts\ChatCommandContracts.csproj" />
       <ProjectReference Include="..\Common\Common.csproj" />
       <ProjectReference Include="..\SourceGen\SourceGen.csproj" ReferenceOutputAssembly="true" />

@@ -33,6 +33,7 @@ namespace Multiplayer.Client
 
             Multiplayer.session.Update();
             SyncFieldUtil.UpdateSync();
+            ModSettingsSync.Update();
 
             if (PerformanceRecorder.IsRecording)
             {

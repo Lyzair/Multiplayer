@@ -1,3 +1,4 @@
+using Multiplayer.Client.Util;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -49,8 +50,11 @@ namespace Multiplayer.Client
         }
 
         [TypedPacketHandler]
-        public void HandleInitDataRequest(ServerInitDataRequestPacket packet) =>
+        public void HandleInitDataRequest(ServerInitDataRequestPacket packet)
+        {
+            ModSettingsSync.configSyncEnabled = packet.includeConfigs;
             connection.SendFragmented(CreateInitDataPacket(packet.includeConfigs).Serialize());
+        }
 
         public static ClientInitDataPacket CreateInitDataPacket(bool includeConfigs) => new()
         {
