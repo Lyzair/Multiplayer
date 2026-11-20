@@ -120,7 +120,8 @@ namespace Multiplayer.Client
                                 toPatch,
                                 (attr is MpPrefix) ? patch : null,
                                 (attr is MpPostfix) ? patch : null,
-                                (attr is MpTranspiler) ? patch : null
+                                (attr is MpTranspiler) ? patch : null,
+                                (attr is MpFinalizer) ? patch : null
                             );
                         }
 
@@ -185,6 +186,30 @@ namespace Multiplayer.Client
         }
 
         public MpPostfix(Type parentType, string parentMethod, int lambdaOrdinal) : base(parentType, parentMethod, lambdaOrdinal)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Finalizer method attribute. Runs after the original and its postfixes even when one of them throws, so
+    /// state a prefix sets is reset when a patched UI method (or another mod's patch on it) throws.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+    public class MpFinalizer : MpPatch
+    {
+        public MpFinalizer(string typeName, string method) : base(typeName, method)
+        {
+        }
+
+        public MpFinalizer(Type type, string method, Type[] argTypes = null) : base(type, method, argTypes)
+        {
+        }
+
+        public MpFinalizer(Type type, string innerType, string method) : base(type, innerType, method)
+        {
+        }
+
+        public MpFinalizer(Type parentType, string parentMethod, int lambdaOrdinal) : base(parentType, parentMethod, lambdaOrdinal)
         {
         }
     }
