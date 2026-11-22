@@ -90,6 +90,26 @@ namespace Multiplayer.Client
         public TickList tickListRare = new(TickerType.Rare);
         public TickList tickListLong = new(TickerType.Long);
 
+        public TickList TickListFor(Thing t)
+        {
+            if (t is IThingHolder) return tickListNormal;
+
+            return t.def.tickerType switch
+            {
+                TickerType.Normal => tickListNormal,
+                TickerType.Rare => tickListRare,
+                TickerType.Long => tickListLong,
+                _ => null
+            };
+        }
+
+        public void ResetTickLists()
+        {
+            tickListNormal.Reset();
+            tickListRare.Reset();
+            tickListLong.Reset();
+        }
+
         // Shared random state for ticking and commands
         public ulong randState;
 

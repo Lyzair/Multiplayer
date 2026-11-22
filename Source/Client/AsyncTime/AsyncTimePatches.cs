@@ -80,16 +80,7 @@ namespace Multiplayer.Client.AsyncTime
         {
             if (Multiplayer.Client == null || t.Map == null) return true;
 
-            AsyncTimeComp comp = t.Map.AsyncTime();
-            TickerType tickerType = t.def.tickerType;
-
-            if (t is IThingHolder || tickerType == TickerType.Normal)
-                comp.tickListNormal.RegisterThing(t);
-            else if (tickerType == TickerType.Rare)
-                comp.tickListRare.RegisterThing(t);
-            else if (tickerType == TickerType.Long)
-                comp.tickListLong.RegisterThing(t);
-
+            t.Map.AsyncTime().TickListFor(t)?.RegisterThing(t);
             return false;
         }
     }
@@ -101,17 +92,18 @@ namespace Multiplayer.Client.AsyncTime
         {
             if (Multiplayer.Client == null || t.Map == null) return true;
 
-            AsyncTimeComp comp = t.Map.AsyncTime();
-            TickerType tickerType = t.def.tickerType;
-
-            if (tickerType == TickerType.Normal)
-                comp.tickListNormal.DeregisterThing(t);
-            else if (tickerType == TickerType.Rare)
-                comp.tickListRare.DeregisterThing(t);
-            else if (tickerType == TickerType.Long)
-                comp.tickListLong.DeregisterThing(t);
-
+            t.Map.AsyncTime().TickListFor(t)?.DeregisterThing(t);
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TickManager), nameof(TickManager.RemoveAllFromMap))]
+    public static class TickListRemoveAllFromMap
+    {
+        static void Postfix(Map map)
+        {
+            if (Multiplayer.Client == null) return;
+            map?.AsyncTime()?.ResetTickLists();
         }
     }
 
