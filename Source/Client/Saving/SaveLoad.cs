@@ -132,9 +132,21 @@ namespace Multiplayer.Client
 
             LoadPatch.gameToLoad = gameData;
 
+            var oldSoundRoot = Find.Root.soundRoot;
+
             CancelRootPlayStartLongEvents.cancel = true;
             Find.Root.Start();
             CancelRootPlayStartLongEvents.cancel = false;
+
+            // Root.Start catches its own exceptions. A mod throwing early in it (e.g. a Current.ProgramState
+            // patch touching the world ClearAllMapsAndWorld just gutted) skips `soundRoot = new SoundRoot()`, and
+            // the old sound root points at the camera source container ClearState destroyed: every one-shot sound
+            // and the next reload's music carry-over then fail with "not tracked by the Unity world".
+            if (oldSoundRoot != null && ReferenceEquals(Find.Root.soundRoot, oldSoundRoot))
+            {
+                Log.Error("Multiplayer: Root.Start() failed during the reload (see 'Critical error in root Start()' above); rebuilding the sound root it skipped");
+                Find.Root.soundRoot = new Verse.Sound.SoundRoot();
+            }
 
             // SaveCompression enabled in the patch
             SavedGameLoaderNow.LoadGameFromSaveFileNow(null);
