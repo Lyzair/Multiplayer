@@ -6,6 +6,7 @@ using System.Reflection;
 using HarmonyLib;
 
 using Multiplayer.API;
+using Multiplayer.Client.Persistent;
 using Multiplayer.Client.Saving;
 using Multiplayer.Common;
 
@@ -333,8 +334,28 @@ namespace Multiplayer.Client
             yield return new FieldSave(this, target.GetType(), target);
 
             foreach (var field in target.GetType().GetDeclaredInstanceFields())
-                if (!field.FieldType.IsCompilerGenerated())
-                    yield return new FieldSave(this, field.FieldType, field.GetValue(target));
+            {
+                if (field.FieldType.IsCompilerGenerated()) continue;
+
+                var fieldValue = field.GetValue(target);
+                foreach (var save in FieldValues(field.FieldType, fieldValue))
+                    yield return save;
+            }
+        }
+
+        // A captured List<T> (also behind an interface-typed field) is saved as its elements' indices, so every
+        // element is a field value of its own and keeps the mode its type needs.
+        private IEnumerable<FieldSave> FieldValues(Type declaredType, object value)
+        {
+            var type = value != null && PersistentDialogLists.IsList(value.GetType()) ? value.GetType() : declaredType;
+            yield return new FieldSave(this, type, value);
+
+            if (!PersistentDialogLists.IsList(type)) yield break;
+
+            foreach (var element in PersistentDialogLists.Elements(value))
+                if (element != null)
+                    foreach (var save in FieldValues(PersistentDialogLists.ElementSaveType(type, element), element))
+                        yield return save;
         }
 
         class DiaNodeSave : IExposable
@@ -462,6 +483,7 @@ namespace Multiplayer.Client
 
             public const LookMode DelegateMode = (LookMode)101;
             public const LookMode PlainObjectMode = (LookMode)100;
+            public const LookMode ListMode = (LookMode)103;
 
             public FieldSave(PersistentDialog<T> parent, Type type, object value) : this(parent)
             {
@@ -475,17 +497,29 @@ namespace Multiplayer.Client
                     mode = LookMode.Value;
                 else if (typeof(Def).IsAssignableFrom(type))
                     mode = LookMode.Def;
-                else if (value is Thing thing && !thing.Spawned)
+                else if (value is Thing thing && ExistsOnlyInDialog(thing))
                     mode = LookMode.Deep;
                 else if (typeof(ILoadReferenceable).IsAssignableFrom(type))
                     mode = LookMode.Reference;
                 else if (typeof(IExposable).IsAssignableFrom(type))
                     mode = LookMode.Deep;
+                else if (PersistentDialogLists.IsList(type))
+                    mode = ListMode;
                 else
                     mode = PlainObjectMode;
             }
 
+            // A thing the dialog generated (MFI's wounded combatants) exists only in the dialog's closure and is
+            // deep-saved with it. A held thing or a world pawn is saved by its owner: deep-saving it here as well
+            // would load it twice, so it goes by reference.
+            static bool ExistsOnlyInDialog(Thing thing) =>
+                PersistentDialogLists.ExistsOnlyInDialog(
+                    thing.Spawned,
+                    thing.holdingOwner != null,
+                    thing is Pawn pawn && Find.World != null && Find.WorldPawns.Contains(pawn));
+
             private Dictionary<string, int> fields;
+            private List<int> items;
 
             private string methodDeclaringType;
             private string methodName;
@@ -526,6 +560,36 @@ namespace Multiplayer.Client
                     ScribeDeep.MakeGenericMethod(type).Invoke(null, args);
                     if (Scribe.mode == LoadSaveMode.LoadingVars)
                         value = args[0];
+                }
+                else if (mode == ListMode)
+                {
+                    if (Scribe.mode == LoadSaveMode.Saving)
+                    {
+                        items = PersistentDialogLists.Indices(value,
+                            e => parent.fieldValues.FindIndex(f => Equals(f.value, e)));
+                        Scribe_Collections.Look(ref items, "items", LookMode.Value);
+                        items = null;
+                    }
+
+                    if (Scribe.mode == LoadSaveMode.LoadingVars)
+                    {
+                        // Created now so a display class restoring its fields in PostLoadInit gets this instance;
+                        // filled in PostLoadInit, once every element (references included) has loaded.
+                        value = type != null && PersistentDialogLists.IsList(type)
+                            ? PersistentDialogLists.Create(type)
+                            : null;
+                        if (value == null)
+                            Log.Warning($"Persistent dialog field deserialization: unknown list type {typeName}");
+                        Scribe_Collections.Look(ref items, "items", LookMode.Value);
+                    }
+
+                    if (Scribe.mode == LoadSaveMode.PostLoadInit && value != null)
+                    {
+                        PersistentDialogLists.Fill((System.Collections.IList)value, type, items,
+                            i => parent.fieldValues.ElementAtOrDefault(i)?.value,
+                            msg => Log.Warning($"Persistent dialog field deserialization: list {typeName}: {msg}"));
+                        items = null;
+                    }
                 }
                 else if (mode == PlainObjectMode)
                 {
