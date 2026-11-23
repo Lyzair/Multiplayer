@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
 
@@ -99,8 +100,23 @@ public static class MapSetup
     {
         var mapComp = map.MpComp();
 
-        mapComp.factionData[f.loadID] = FactionMapData.New(f.loadID, map);
-        mapComp.factionData[f.loadID].areaManager.AddStartingAreas();
+        var data = mapComp.factionData[f.loadID] = FactionMapData.New(f.loadID, map);
+
+        // Fill the new manager while it is map.areaManager and f is Faction.OfPlayer. AddStartingAreas postfixes may
+        // read map.areaManager instead of the manager being filled (RimWorld of Magic adds its three magic areas only
+        // when map.areaManager lacks them), and map.areaManager here is each peer's own real faction's: a peer whose
+        // faction had the areas skipped them, a spectator did not, so area ids drifted between peers.
+        var prevAreaManager = map.areaManager;
+        map.areaManager = data.areaManager;
+        try
+        {
+            using (MpScope.PushFaction(f))
+                data.areaManager.AddStartingAreas();
+        }
+        finally
+        {
+            map.areaManager = prevAreaManager;
+        }
 
         mapComp.customFactionData[f.loadID] = CustomFactionMapData.New(f.loadID, map);
     }
