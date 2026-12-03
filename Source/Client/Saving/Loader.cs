@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Xml;
 using HarmonyLib;
+using Multiplayer.Client.Util;
 using Multiplayer.Common;
 using Verse;
 using Verse.Profile;
@@ -78,27 +80,27 @@ public static class Loader
         RebuildCommandQueues();
     }
 
-    // Every queue from the received-command record, not only the world queue: a map command received after its map's
-    // FinalizeInit (which filled the map queue) was otherwise dropped here. See LoadedCommandQueues.
+    // Every queue from the received-command record, not only the world queue: map commands received during the load
+    // were otherwise lost. See LoadedCommandQueues.
     private static void RebuildCommandQueues()
     {
-        var received = Multiplayer.session.dataSnapshot.MapCmds;
-
+        var maps = Find.Maps.Where(m => m.AsyncTime() != null).ToList();
         int worldBefore = Multiplayer.AsyncWorldTime.cmds.Count;
-        Multiplayer.AsyncWorldTime.cmds = LoadedCommandQueues.Build(received, ScheduledCommand.Global);
-        var counts = $"world {worldBefore}->{Multiplayer.AsyncWorldTime.cmds.Count}";
+        var mapsBefore = maps.Select(m => m.AsyncTime().cmds.Count).ToList();
 
-        foreach (var map in Find.Maps)
+        var (world, mapQueues) = LoadedCommandQueues.BuildAll(
+            Multiplayer.session.dataSnapshot.MapCmds, maps.Select(m => m.uniqueID));
+
+        Multiplayer.AsyncWorldTime.cmds = world;
+        var counts = $"world {worldBefore}->{world.Count}";
+        for (int i = 0; i < maps.Count; i++)
         {
-            var comp = map.AsyncTime();
-            if (comp == null) continue;
-            int before = comp.cmds.Count;
-            comp.cmds = LoadedCommandQueues.Build(received, map.uniqueID);
-            counts += $", map {map.uniqueID} {before}->{comp.cmds.Count}";
+            var queue = mapQueues[maps[i].uniqueID];
+            maps[i].AsyncTime().cmds = queue;
+            counts += $", map {maps[i].uniqueID} {mapsBefore[i]}->{queue.Count}";
         }
 
-        Log.Message($"Multiplayer: load finished at timer {TickPatch.Timer}, command queues rebuilt from the received " +
-                    $"record (queued before -> after): {counts}");
+        MpLog.Log($"load finished, command queues rebuilt from the received record (queued before -> after): {counts}");
     }
 
     private static XmlDocument DataSnapshotToXml(GameDataSnapshot dataSnapshot, List<int> mapsToLoad)

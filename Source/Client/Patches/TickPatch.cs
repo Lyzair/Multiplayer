@@ -172,16 +172,15 @@ namespace Multiplayer.Client
 
             foreach (ITickable tickable in AllTickables)
             {
+                // Heads scheduled before now never matched and would block this queue for good, silently.
+                // Run them late and say so once per queue and call: a desync the checker reports beats a
+                // silent freeze.
+                if (tickable.Cmds.Count > 0 && LoadedCommandQueues.IsStale(tickable.Cmds.Peek(), curTimer))
+                    LogStaleCommands(tickable, curTimer);
+
                 while (tickable.Cmds.Count > 0 && tickable.Cmds.Peek().ticks <= curTimer)
                 {
                     ScheduledCommand cmd = tickable.Cmds.Dequeue();
-
-                    // A head scheduled before now never matched and would block this queue for good, silently.
-                    // Run it late and say so: a desync the checker reports beats a silent freeze.
-                    if (LoadedCommandQueues.IsStale(cmd, curTimer))
-                        Log.Error($"Multiplayer: command {cmd} was still queued at timer {curTimer} " +
-                                  $"({curTimer - cmd.ticks} ticks late, queue of tickable {tickable.TickableId}); " +
-                                  "running it now. This peer missed its tick, expect a desync.");
 
                     // Minimal code impact fix for #733. Having all the commands be added to a single queue gets rid of
                     // the out-of-order execution problem. With a proper fix, this can be reverted to tickable.ExecuteCmd
@@ -196,6 +195,14 @@ namespace Multiplayer.Client
             }
 
             return false;
+        }
+
+        private static void LogStaleCommands(ITickable tickable, int curTimer)
+        {
+            var stale = tickable.Cmds.TakeWhile(c => LoadedCommandQueues.IsStale(c, curTimer)).ToList();
+            Log.Error($"Multiplayer: {stale.Count} command(s) still queued at timer {curTimer} in the queue of tickable " +
+                      $"{tickable.TickableId}, first {stale[0]} ({curTimer - stale[0].ticks} ticks late); running them " +
+                      "now. This peer missed their tick, expect a desync.");
         }
 
         public static void DoUpdate(out bool worked)
