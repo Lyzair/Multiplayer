@@ -5,6 +5,7 @@ using System.Linq;
 using HarmonyLib;
 using LudeonTK;
 using Multiplayer.Client.AsyncTime;
+using Multiplayer.Client.Saving;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld.Planet;
@@ -171,9 +172,16 @@ namespace Multiplayer.Client
 
             foreach (ITickable tickable in AllTickables)
             {
-                while (tickable.Cmds.Count > 0 && tickable.Cmds.Peek().ticks == curTimer)
+                while (tickable.Cmds.Count > 0 && tickable.Cmds.Peek().ticks <= curTimer)
                 {
                     ScheduledCommand cmd = tickable.Cmds.Dequeue();
+
+                    // A head scheduled before now never matched and would block this queue for good, silently.
+                    // Run it late and say so: a desync the checker reports beats a silent freeze.
+                    if (LoadedCommandQueues.IsStale(cmd, curTimer))
+                        Log.Error($"Multiplayer: command {cmd} was still queued at timer {curTimer} " +
+                                  $"({curTimer - cmd.ticks} ticks late, queue of tickable {tickable.TickableId}); " +
+                                  "running it now. This peer missed its tick, expect a desync.");
 
                     // Minimal code impact fix for #733. Having all the commands be added to a single queue gets rid of
                     // the out-of-order execution problem. With a proper fix, this can be reverted to tickable.ExecuteCmd

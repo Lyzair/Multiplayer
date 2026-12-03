@@ -75,9 +75,30 @@ public static class Loader
         );
         Multiplayer.game.myFactionLoading = null;
 
-        Multiplayer.AsyncWorldTime.cmds = new Queue<ScheduledCommand>(
-            Multiplayer.session.dataSnapshot.MapCmds.GetValueSafe(ScheduledCommand.Global) ?? []);
-        // Map cmds are added in MapAsyncTimeComp.FinalizeInit
+        RebuildCommandQueues();
+    }
+
+    // Every queue from the received-command record, not only the world queue: a map command received after its map's
+    // FinalizeInit (which filled the map queue) was otherwise dropped here. See LoadedCommandQueues.
+    private static void RebuildCommandQueues()
+    {
+        var received = Multiplayer.session.dataSnapshot.MapCmds;
+
+        int worldBefore = Multiplayer.AsyncWorldTime.cmds.Count;
+        Multiplayer.AsyncWorldTime.cmds = LoadedCommandQueues.Build(received, ScheduledCommand.Global);
+        var counts = $"world {worldBefore}->{Multiplayer.AsyncWorldTime.cmds.Count}";
+
+        foreach (var map in Find.Maps)
+        {
+            var comp = map.AsyncTime();
+            if (comp == null) continue;
+            int before = comp.cmds.Count;
+            comp.cmds = LoadedCommandQueues.Build(received, map.uniqueID);
+            counts += $", map {map.uniqueID} {before}->{comp.cmds.Count}";
+        }
+
+        Log.Message($"Multiplayer: load finished at timer {TickPatch.Timer}, command queues rebuilt from the received " +
+                    $"record (queued before -> after): {counts}");
     }
 
     private static XmlDocument DataSnapshotToXml(GameDataSnapshot dataSnapshot, List<int> mapsToLoad)
